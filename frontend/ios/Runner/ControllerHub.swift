@@ -185,7 +185,7 @@ final class ControllerHub {
   }
 
   func snapshot() -> [String: Any] {
-    [
+    var out: [String: Any] = [
       "connected": connected,
       "name": controllerName,
       "injectorAvailable": TouchInjector.shared.available,
@@ -193,7 +193,11 @@ final class ControllerHub {
       "buttons": buttons,
       "leftStick": ["x": leftStick.x, "y": leftStick.y],
       "rightStick": ["x": rightStick.x, "y": rightStick.y],
+      "mappedButtons": buttonPoints.count,
+      "mappedSticks": stickZones.count,
     ]
+    out["injector"] = TouchInjector.shared.diagnostics()
+    return out
   }
 
   func applyProfile(buttons: [String: [String: Double]], sticks: [String: [String: Double]]) {

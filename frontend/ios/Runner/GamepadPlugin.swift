@@ -62,11 +62,22 @@ final class GamepadPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         return
       }
       let id = "test_tap"
+      let before = TouchInjector.shared.dispatchCount
       TouchInjector.shared.touchDown(id: id, x: CGFloat(x), y: CGFloat(y))
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
         TouchInjector.shared.touchUp(id: id)
       }
-      result(TouchInjector.shared.available)
+      result([
+        "available": TouchInjector.shared.available,
+        "dispatched": TouchInjector.shared.dispatchCount > before,
+        "dispatchCount": TouchInjector.shared.dispatchCount,
+        "lastError": TouchInjector.shared.lastError,
+        "x": x,
+        "y": y,
+      ])
+
+    case "getDiagnostics":
+      result(ControllerHub.shared.snapshot())
 
     case "releaseAll":
       TouchInjector.shared.releaseAll()

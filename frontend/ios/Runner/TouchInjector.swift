@@ -10,6 +10,12 @@ final class TouchInjector {
   private var fingers: [String: (index: UInt32, x: CGFloat, y: CGFloat)] = [:]
   private let lock = NSLock()
   private(set) var available = false
+  private(set) var dispatchCount: Int = 0
+  private(set) var lastError: String = ""
+  private(set) var lastX: CGFloat = 0
+  private(set) var lastY: CGFloat = 0
+  private(set) var lastTouching: Bool = false
+  private(set) var lastAt: TimeInterval = 0
 
   private var dispatchEvent: ((UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void)?
   private var createFinger: (
@@ -99,7 +105,24 @@ final class TouchInjector {
     ids.forEach { touchUp(id: $0) }
   }
 
+  func diagnostics() -> [String: Any] {
+    [
+      "available": available,
+      "dispatchCount": dispatchCount,
+      "lastError": lastError,
+      "lastX": Double(lastX),
+      "lastY": Double(lastY),
+      "lastTouching": lastTouching,
+      "lastAt": lastAt,
+    ]
+  }
+
   private func send(finger: UInt32, x: CGFloat, y: CGFloat, touching: Bool, range: Bool) {
+    lastX = x
+    lastY = y
+    lastTouching = touching
+    lastAt = Date().timeIntervalSince1970
+
     guard available,
           let client,
           let createFinger,
@@ -108,7 +131,10 @@ final class TouchInjector {
           let setInteger,
           let appendEvent,
           let dispatchEvent
-    else { return }
+    else {
+      lastError = available ? "funções IOHID incompletas" : "IOHID indisponível neste iOS"
+      return
+    }
 
     let bounds = UIScreen.main.bounds
     let nx = max(0, min(1, x / max(bounds.width, 1)))
@@ -121,17 +147,24 @@ final class TouchInjector {
       kCFAllocatorDefault, now, transducer, finger, 1,
       eventMask, 0, 0, nx, ny, 0, 0, 0,
       touching ? 1 : 0, range ? 1 : 0, 0
-    ) else { return }
+    ) else {
+      lastError = "falha ao criar digitizer finger event"
+      return
+    }
 
-    // Digitizer X/Y fields
     setFloat(child, 0xb0016, nx)
     setFloat(child, 0xb0017, ny)
     setInteger(child, 0xb0007, touching ? 1 : 0)
     setInteger(child, 0xb0013, range ? 1 : 0)
 
-    guard let parent = createParent(kCFAllocatorDefault, now, transducer, 1, 1) else { return }
+    guard let parent = createParent(kCFAllocatorDefault, now, transducer, 1, 1) else {
+      lastError = "falha ao criar digitizer parent event"
+      return
+    }
     setInteger(parent, 0xb0001, 1)
     appendEvent(parent, child)
     dispatchEvent(client, parent)
+    dispatchCount += 1
+    lastError = ""
   }
 }

@@ -17,6 +17,11 @@ class GamepadBridge {
     return Map<String, dynamic>.from(raw ?? {});
   }
 
+  Future<Map<String, dynamic>> diagnostics() async {
+    final raw = await _method.invokeMethod<Map>('getDiagnostics');
+    return Map<String, dynamic>.from(raw ?? {});
+  }
+
   Future<void> setMappingEnabled(bool enabled) {
     return _method.invokeMethod('setMappingEnabled', enabled);
   }
@@ -43,9 +48,10 @@ class GamepadBridge {
     );
   }
 
-  Future<bool> testTap(double x, double y) async {
-    final ok = await _method.invokeMethod<bool>('testTap', {'x': x, 'y': y});
-    return ok ?? false;
+  Future<Map<String, dynamic>> testTap(double x, double y) async {
+    final raw = await _method.invokeMethod<dynamic>('testTap', {'x': x, 'y': y});
+    if (raw is bool) return {'available': raw, 'dispatched': raw};
+    return Map<String, dynamic>.from(raw as Map? ?? {});
   }
 
   Future<void> releaseAll() => _method.invokeMethod('releaseAll');

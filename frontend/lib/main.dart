@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bridge.dart';
+import 'diagnostics_page.dart';
 import 'profile_store.dart';
 
 void main() {
@@ -111,6 +112,12 @@ class _HomePageState extends State<HomePage> {
     setState(() => _profile = updated);
   }
 
+  void _openDiagnostics() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DiagnosticsPage()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final connected = _status['connected'] == true;
@@ -188,17 +195,32 @@ class _HomePageState extends State<HomePage> {
                         Expanded(
                           child: FilledButton.tonal(
                             onPressed: _profile == null ? null : _openCalibrate,
-                            child: const Text('Calibrar posições'),
+                            child: const Text('Calibrar'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.tonal(
+                            onPressed: _openDiagnostics,
+                            child: const Text('Diagnóstico'),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton(
                             onPressed: () => _toggleMapping(!_mapping),
-                            child: Text(_mapping ? 'Pausar' : 'Ativar e jogar'),
+                            child: Text(_mapping ? 'Pausar' : 'Ativar'),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Se o FC Mobile não reage: use Diagnóstico. '
+                      'O iOS costuma bloquear toque em outro app mesmo com calibração certa.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.white54,
+                          ),
                     ),
                   ],
                 ),
