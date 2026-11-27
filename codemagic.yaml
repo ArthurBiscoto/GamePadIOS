@@ -1,0 +1,66 @@
+# Codemagic CI - FC Gamepad (Flutter em frontend/)
+#
+# Workflow iOS SEM assinatura — mesmo padrão do GestDiesel.
+# Resultado: IPA não assinado para AltStore / SideStore / Sideloadly.
+
+workflows:
+  ios-unsigned:
+    name: iOS - build sem assinatura (no-codesign)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: frontend
+    environment:
+      flutter: 3.44.8
+      xcode: latest
+      cocoapods: default
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/Library/Caches/CocoaPods
+    scripts:
+      - name: Ambiente
+        script: |
+          flutter --version
+          xcodebuild -version
+          pod --version
+
+      - name: flutter pub get
+        script: |
+          flutter pub get
+
+      - name: pod install
+        working_directory: frontend/ios
+        script: |
+          pod install --repo-update
+
+      - name: flutter build ios --release --no-codesign
+        script: |
+          flutter build ios --release --no-codesign
+
+      - name: Empacotar artefatos (Runner.app zip + IPA nao assinado)
+        script: |
+          set -e
+          APP_DIR="build/ios/iphoneos"
+          OUT_DIR="$CM_BUILD_DIR/frontend/build/ios/artifacts"
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
+          mkdir -p "$OUT_DIR"
+
+          test -d "$APP_DIR/Runner.app"
+
+          ditto -c -k --sequesterRsrc --keepParent "$APP_DIR/Runner.app" \
+            "$OUT_DIR/FCGamepad-${VERSION}-Runner.app.zip"
+
+          STAGE=$(mktemp -d)
+          mkdir -p "$STAGE/Payload"
+          ditto "$APP_DIR/Runner.app" "$STAGE/Payload/Runner.app"
+          (cd "$STAGE" && zip -qry "$OUT_DIR/FCGamepad-${VERSION}-unsigned.ipa" Payload)
+          rm -rf "$STAGE"
+
+          ls -lh "$OUT_DIR"
+
+    artifacts:
+      - $CM_BUILD_DIR/frontend/build/ios/artifacts/*.ipa
+      - $CM_BUILD_DIR/frontend/build/ios/artifacts/*.zip
+      - build/ios/artifacts/*.ipa
+      - build/ios/artifacts/*.zip
+      - /tmp/xcodebuild_logs/*.log
